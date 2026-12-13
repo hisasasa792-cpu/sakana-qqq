@@ -606,10 +606,35 @@ function setMejina(key, big = false) {
   img.classList.add("pop");
 }
 
-// ---- 音（効果音と声）。Web Audio API で鳴らす ----
+// ---- 音（効果音と声）。iPhone でも鳴るように、普通の音声プレーヤー（<audio>）で mp3 を鳴らす ----
 const SOUND_KEY = "umiQuizZundaSound";
-let audioCtx = null;
+const SILENT = voiceFile("silent");
+const sfxFile = (name) => `voice/2026-12-13_sfx_${name}.mp3`;
+const voicePlayer = new Audio();
+const sfxPlayer = new Audio();
+voicePlayer.preload = "auto";
+sfxPlayer.preload = "auto";
 let soundOn = loadSoundSetting();
+let unlocked = false;
+
+// ---- 調べるための表示（URL の最後に ?debug=1 を付けたときだけ出る） ----
+const DEBUG = /[?&]debug=1/.test(location.search);
+let debugBox = null;
+
+function dbg(message) {
+  if (!DEBUG) return;
+  if (!debugBox) {
+    debugBox = document.createElement("pre");
+    debugBox.style.cssText = "position:fixed;left:6px;right:6px;bottom:6px;z-index:99;max-height:38vh;"
+      + "overflow:auto;margin:0;padding:8px;border-radius:10px;background:rgba(0,0,0,.82);color:#9f9;"
+      + "font:11px/1.45 monospace;white-space:pre-wrap;";
+    document.body.appendChild(debugBox);
+    debugBox.textContent = `UA: ${navigator.userAgent}\naudioSession: ${navigator.audioSession ? "あり" : "なし"}\n`;
+  }
+  const time = new Date().toTimeString().slice(0, 8);
+  debugBox.textContent += `${time} ${message}\n`;
+  debugBox.scrollTop = debugBox.scrollHeight;
+}
 
 function loadSoundSetting() {
   try {
@@ -627,7 +652,8 @@ function saveSoundSetting() {
   }
 }
 
-// スマホはタップしたときでないと音を出せないので、ボタンを押したときに準備する
+// スマホはタップしたその場で再生しないと、あとから音を出せない。
+// そこでボタンを押したときに、2つのプレーヤーで無音を再生して「音を出してよい」状態にしておく
 function initAudio() {
   try {
     // iPhone（iOS 17以降）：動画と同じ扱いにして、マナーモードでも鳴るようにする
@@ -635,122 +661,66 @@ function initAudio() {
   } catch (e) {
     // 対応していないブラウザでは何もしない
   }
-  try {
-    if (!audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      audioCtx = new AC();
-      preloadVoices();
-    }
-    // "suspended"（準備前）や "interrupted"（電話などで一時停止）なら再開する
-    if (audioCtx.state !== "running") audioCtx.resume();
-    // iPhone は、押したその場で音を1つ鳴らさないと音の出口が開かないことがあるので、無音を鳴らす
-    const silent = audioCtx.createBufferSource();
-    silent.buffer = audioCtx.createBuffer(1, 1, 22050);
-    silent.connect(audioCtx.destination);
-    silent.start(0);
-  } catch (e) {
-    audioCtx = null;
+  if (unlocked) return;
+  unlocked = true;
+  for (const [name, player] of [["声", voicePlayer], ["効果音", sfxPlayer]]) {
+    player.src = SILENT;
+    player.play()
+      .then(() => dbg(`${name}プレーヤー：準備OK`))
+      .catch((e) => {
+        // AbortError は、無音の途中ですぐ本番の音に切り替えたときに出るもので、問題ない
+        dbg(e.name === "AbortError" ? `${name}プレーヤー：準備OK（すぐ次の音へ）` : `${name}プレーヤー：準備NG ${e.name}`);
+        if (e.name === "NotAllowedError") unlocked = false;  // 次に押したときにもう一度試す
+      });
   }
+  preloadVoices();
 }
 
-// ほかのアプリから戻ってきたときに、止まった音を再開する
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && audioCtx && audioCtx.state !== "running") {
-    audioCtx.resume().catch(() => {});
-  }
-});
-
-// 効果音：1つの音を鳴らす。start 秒後から dur 秒間。終わりは少しずつ小さくする
-function tone(freq, start, dur, type, volume) {
-  const t = audioCtx.currentTime + start;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, t);
-  gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.exponentialRampToValueAtTime(volume, t + 0.01);
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  osc.connect(gain).connect(audioCtx.destination);
-  osc.start(t);
-  osc.stop(t + dur + 0.05);
+// 先に読み込んでおき、鳴らすときに待たないようにする
+let preloaded = false;
+function preloadVoices() {
+  if (preloaded) return;
+  preloaded = true;
+  const files = [...ALL_VOICES.map(voiceFile), ...["correct", "wrong", "result", "twist"].map(sfxFile)];
+  for (const url of files) fetch(url).catch(() => dbg(`読み込みNG ${url}`));
 }
-
-const SOUNDS = {
-  // ピンポーン：高い音 → 少し低い音
-  correct() {
-    tone(1318.5, 0, 0.2, "sine", 0.3);
-    tone(1046.5, 0.17, 0.6, "sine", 0.3);
-  },
-  // ブブー：低い音を短く2回
-  wrong() {
-    tone(150, 0, 0.22, "square", 0.08);
-    tone(150, 0.28, 0.4, "square", 0.08);
-  },
-  // パパパパーン：ドミソドと上がるファンファーレ
-  result() {
-    tone(523.3, 0, 0.14, "triangle", 0.3);
-    tone(659.3, 0.14, 0.14, "triangle", 0.3);
-    tone(784.0, 0.28, 0.14, "triangle", 0.3);
-    tone(1046.5, 0.44, 0.8, "triangle", 0.3);
-    tone(784.0, 0.44, 0.8, "triangle", 0.15);
-  },
-  // ジャジャーン：どんでん返し
-  twist() {
-    tone(392.0, 0, 0.12, "triangle", 0.25);
-    tone(466.2, 0, 0.12, "triangle", 0.2);
-    tone(523.3, 0.18, 0.9, "triangle", 0.28);
-    tone(659.3, 0.18, 0.9, "triangle", 0.2);
-    tone(784.0, 0.18, 0.9, "triangle", 0.18);
-  },
-};
 
 function playSound(name) {
   if (!soundOn) return;
   initAudio();
-  if (!audioCtx) return;
-  try {
-    SOUNDS[name]();
-  } catch (e) {
-    // 音が鳴らなくてもクイズは続けられるようにする
-  }
+  sfxPlayer.src = sfxFile(name);
+  sfxPlayer.play()
+    .then(() => dbg(`効果音 ${name}：再生`))
+    .catch((e) => dbg(`効果音 ${name}：NG ${e.name}`));
 }
 
-// 声：mp3 を読み込んでおき、順番に再生する。新しい声を出すときは前の声を止める
-const voiceCache = {};
+// 声：1つずつ順番に再生する。新しい声を出すときは前の声を止める
 let voiceToken = 0;
-let voiceSource = null;
-
-function loadVoice(id) {
-  if (!voiceCache[id]) {
-    voiceCache[id] = fetch(voiceFile(id))
-      .then((res) => res.arrayBuffer())
-      .then((data) => new Promise((resolve, reject) => audioCtx.decodeAudioData(data, resolve, reject)));
-    voiceCache[id].catch(() => { delete voiceCache[id]; });
-  }
-  return voiceCache[id];
-}
-
-function preloadVoices() {
-  for (const id of ALL_VOICES) loadVoice(id).catch(() => {});
-}
+let finishVoice = null;
 
 function stopVoice() {
   voiceToken++;
-  if (voiceSource) {
-    try { voiceSource.stop(); } catch (e) { /* もう止まっている */ }
-    voiceSource = null;
+  voicePlayer.pause();
+  if (finishVoice) {
+    const done = finishVoice;
+    finishVoice = null;
+    done();
   }
 }
 
-function playBuffer(buffer) {
+function playVoice(id) {
   return new Promise((resolve) => {
-    const src = audioCtx.createBufferSource();
-    src.buffer = buffer;
-    src.connect(audioCtx.destination);
-    src.onended = resolve;
-    voiceSource = src;
-    src.start();
+    const done = () => {
+      if (finishVoice === done) finishVoice = null;
+      resolve();
+    };
+    finishVoice = done;
+    voicePlayer.onended = done;
+    voicePlayer.onerror = () => { dbg(`声 ${id}：読み込みNG`); done(); };
+    voicePlayer.src = voiceFile(id);
+    voicePlayer.play()
+      .then(() => dbg(`声 ${id}：再生`))
+      .catch((e) => { dbg(`声 ${id}：NG ${e.name}`); done(); });
   });
 }
 
@@ -759,19 +729,11 @@ async function speak(ids, delay = 0) {
   stopVoice();
   if (!soundOn) return;
   initAudio();
-  if (!audioCtx) return;
   const token = voiceToken;
   if (delay) await wait(delay);
   for (const id of ids) {
-    if (token !== voiceToken) return;
-    let buffer;
-    try {
-      buffer = await loadVoice(id);
-    } catch (e) {
-      continue;  // 読み込めない声は飛ばす
-    }
     if (token !== voiceToken || !soundOn) return;
-    await playBuffer(buffer);
+    await playVoice(id);
   }
 }
 
