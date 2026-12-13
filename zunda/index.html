@@ -1,0 +1,952 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>海の生き物クイズ</title>
+<meta name="description" content="ずんだもんが読み上げる、海の生き物のびっくり4択クイズ全10問。">
+<meta name="theme-color" content="#bfe6f5">
+
+<!-- LINE・SNSでURLを送ったときに表示されるタイトルと画像（OGP） -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="海の生き物クイズ">
+<meta property="og:title" content="海の生き物クイズ｜ずんだもんと全10問">
+<meta property="og:description" content="タコの心臓はいくつ？ 世界最大級の生き物は？ ずんだもんが読み上げる、海の生き物のびっくり4択クイズ。">
+<meta property="og:url" content="https://hisasasa792-cpu.github.io/sakana-qqq/zunda/">
+<meta property="og:image" content="https://hisasasa792-cpu.github.io/sakana-qqq/zunda/img/2026-12-13_ogp.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐟</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --sky: #bfe6f5;
+  --text: #1d2b4f;
+  --sub: #4d5b7c;
+  --card: rgba(255, 255, 255, 0.9);
+  --green: #9bd85a;      /* ショート動画の見出しと同じ黄緑のふち */
+  --pink: #ff6fa5;
+  --blue: #2f8fd8;
+  --ok: #2fbf71;
+  --ng: #f0506e;
+  --shade: 0.12;         /* 背景を暗くする強さ（くっきり 0.12／ひかえめ 0.35） */
+}
+
+* { box-sizing: border-box; }
+
+/* 背景色は html にだけ付ける（body に付けると背景の絵の上にかぶるため） */
+html { background: var(--sky); }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  color: var(--text);
+  font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", Meiryo, sans-serif;
+  font-weight: 500;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 背景の絵：2枚を重ねて、ふわっと入れ替える */
+.bg {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background: center / cover no-repeat;
+  opacity: 0;
+  transform: scale(1.04);
+  transition: opacity 1s ease, transform 6s ease-out;
+}
+.bg.show { opacity: 1; transform: scale(1); }
+
+/* 背景を少しだけ暗くする層（薄めにして絵が見えるようにする） */
+.shade {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: rgba(10, 40, 70, var(--shade));
+  transition: background 0.4s;
+}
+
+.app {
+  max-width: 34rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 24px);
+  display: flex;
+  flex-direction: column;
+}
+
+/* 上部：何問目／10問 と進み具合のバー */
+.top { padding: 4px 0 6px; }
+.top-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-right: 54px;  /* 右上の音ボタンと重ならないように空ける */
+  font-weight: 800;
+}
+.pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 2px solid var(--green);
+  font-size: 0.85rem;
+}
+.counter {
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 1.05rem;
+}
+.counter b { font-size: 1.4rem; color: var(--pink); }
+.bar {
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.7);
+  overflow: hidden;
+}
+.bar span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--green), #5fd0c8);
+  transition: width 0.4s ease;
+}
+
+/* メジナ */
+.chara {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  height: 128px;
+  margin: 4px 0 -14px;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.chara img {
+  max-height: 128px;
+  max-width: 62%;
+  filter: drop-shadow(0 6px 8px rgba(0, 40, 80, 0.25));
+  animation: bob 2.6s ease-in-out infinite;
+}
+.chara img.pop { animation: pop 0.45s ease, bob 2.6s ease-in-out 0.45s infinite; }
+.chara.big { height: 170px; margin-top: auto; }  /* スタート・結果ではカードと一緒にまん中へ */
+.chara.big img { max-height: 170px; }
+
+/* 白いカード（ショート動画の見出しの札と同じ雰囲気） */
+.card {
+  background: var(--card);
+  border: 4px solid var(--green);
+  border-radius: 24px;
+  padding: 20px 16px 18px;
+  box-shadow: 0 10px 28px rgba(0, 40, 80, 0.22);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.card-head > * { white-space: nowrap; }  /* ラベルとボタンの文字を途中で折り返さない */
+.level {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--sub);
+}
+.level span { color: var(--pink); letter-spacing: 0.1em; }
+
+.replay {
+  border: 2px solid #cfe3f2;
+  background: #fff;
+  color: var(--blue);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.question {
+  margin: 0 0 16px;
+  font-size: 1.22rem;
+  line-height: 1.6;
+  font-weight: 800;
+}
+
+.choices { display: grid; gap: 10px; }
+
+button { font: inherit; touch-action: manipulation; }
+
+.choice {
+  width: 100%;
+  min-height: 58px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  border: 2.5px solid #cfe3f2;
+  background: #fff;
+  color: var(--text);
+  font-size: 1.08rem;
+  font-weight: 800;
+  text-align: left;
+  line-height: 1.4;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #cfe3f2;
+  transition: transform 0.1s, border-color 0.15s;
+}
+.choice:active { transform: translateY(2px); box-shadow: 0 1px 0 #cfe3f2; }
+@media (hover: hover) {
+  .choice:not(:disabled):hover { border-color: var(--blue); }
+}
+.choice:disabled { cursor: default; opacity: 0.5; }
+.choice.correct { opacity: 1; border-color: var(--ok); background: #e3f8ec; box-shadow: 0 3px 0 var(--ok); }
+.choice.wrong { opacity: 1; border-color: var(--ng); background: #fde8ec; box-shadow: 0 3px 0 var(--ng); }
+.choice .mark { float: right; font-size: 1.2rem; }
+
+/* 答えたあとの正解・解説 */
+.feedback {
+  margin-top: 14px;
+  padding: 14px 14px 14px 16px;
+  border-radius: 16px;
+  background: #f2f8fc;
+  border-left: 6px solid var(--ok);
+  animation: rise 0.3s ease;
+}
+.feedback.ng { border-left-color: var(--ng); }
+.feedback h2 { margin: 0 0 4px; font-size: 1.3rem; }
+.feedback .answer { margin: 0 0 6px; font-weight: 800; color: var(--blue); }
+.feedback .explain { margin: 0; line-height: 1.75; }
+
+.primary {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  margin-top: 14px;
+  border: none;
+  border-radius: 18px;
+  background: var(--pink);
+  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #d94c84;
+}
+.primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #d94c84; }
+
+/* スタート画面・結果画面 */
+.center { margin: 0 0 auto; text-align: center; }
+.center h1 {
+  margin: 0 0 6px;
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--pink);
+  -webkit-text-stroke: 1px #fff;
+  letter-spacing: 0.04em;
+}
+.lead { margin: 0 0 4px; color: var(--sub); line-height: 1.7; }
+.score { margin: 6px 0 2px; font-size: 1.1rem; font-weight: 800; }
+.score b { font-size: 3.4rem; color: var(--pink); }
+.comment { margin: 6px 0 0; font-size: 1.1rem; font-weight: 800; line-height: 1.6; }
+.note { margin: 12px 0 0; font-size: 0.78rem; color: var(--sub); line-height: 1.6; }
+.credit { margin: 10px 0 0; font-size: 0.75rem; color: var(--sub); }
+
+/* 背景の見え方の切り替え（試作用） */
+.shade-switch {
+  display: inline-flex;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #eef5fa;
+  font-size: 0.8rem;
+}
+.shade-switch button {
+  border: none;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--sub);
+  font-weight: 800;
+  cursor: pointer;
+}
+.shade-switch button[aria-pressed="true"] { background: #fff; color: var(--blue); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+
+/* どんでん返し */
+.twist-label {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #fff4d6;
+  border: 2px solid #f5b83d;
+  color: #b0700a;
+  font-weight: 800;
+  font-size: 0.95rem;
+  animation: shake 0.5s ease 0.2s;
+}
+.twist-title { margin: 0 0 10px; font-size: 1.22rem; font-weight: 800; line-height: 1.5; }
+.twist-title em { font-style: normal; color: var(--pink); }
+.twist-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  margin: 0 0 10px;
+}
+.twist-text { margin: 0; line-height: 1.75; }
+.facts { display: flex; gap: 8px; margin: 10px 0 0; flex-wrap: wrap; }
+.facts span {
+  flex: 1 1 40%;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #f2f8fc;
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-align: center;
+}
+.facts b { display: block; font-size: 1.15rem; color: var(--blue); }
+
+/* 右上の音のオン・オフボタン */
+.sound-btn {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 10px);
+  right: max(12px, calc((100vw - 34rem) / 2 + 12px));
+  z-index: 10;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px solid var(--green);
+  background: var(--card);
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 40, 80, 0.2);
+}
+.sound-btn[aria-pressed="false"] { opacity: 0.75; }
+
+.hidden { display: none !important; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes pop { 0% { transform: scale(0.6); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bg, .feedback, .bar span, .chara img, .twist-label { transition: none; animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="bg" id="bgA"></div>
+<div class="bg" id="bgB"></div>
+<div class="shade"></div>
+<button class="sound-btn" id="soundBtn" type="button" aria-label="音" aria-pressed="true">🔊</button>
+
+<main class="app">
+  <!-- 上部（問題・どんでん返しの画面で表示） -->
+  <div class="top hidden" id="top">
+    <div class="top-row">
+      <span class="pill">海の生き物クイズ</span>
+      <span class="counter"><b id="num">1</b>問目／10問</span>
+    </div>
+    <div class="bar"><span id="bar"></span></div>
+  </div>
+
+  <!-- メジナ -->
+  <div class="chara big" id="chara"><img id="mejina" alt="メジナ"></div>
+
+  <!-- スタート画面 -->
+  <section id="start" class="center">
+    <div class="card">
+      <h1>海の生き物クイズ</h1>
+      <p class="lead">ずんだもんが読み上げる<br>びっくり4択クイズ 全10問</p>
+      <p class="lead">小さなクラゲから巨大なクジラまで。<br>あなたはいくつわかるかな？</p>
+      <button class="primary" id="startBtn">スタート</button>
+      <div class="shade-switch" role="group" aria-label="背景の見え方">
+        <button type="button" data-shade="0.12">背景くっきり</button>
+        <button type="button" data-shade="0.35">背景ひかえめ</button>
+      </div>
+      <p class="note">🔇 iPhoneはマナーモードのとき、声と効果音が鳴らないことがあります</p>
+      <p class="credit">VOICEVOX:ずんだもん</p>
+    </div>
+  </section>
+
+  <!-- 問題画面 -->
+  <section id="quiz" class="hidden">
+    <div class="card">
+      <div class="card-head">
+        <span class="level">難しさ <span id="level"></span></span>
+        <button class="replay" id="replayBtn" type="button">🔁 もう一度聞く</button>
+      </div>
+      <p class="question" id="question"></p>
+      <div class="choices" id="choices"></div>
+      <div id="feedback" class="feedback hidden">
+        <h2 id="judge"></h2>
+        <p class="answer" id="answer"></p>
+        <p class="explain" id="explain"></p>
+      </div>
+      <button class="primary hidden" id="nextBtn">次の問題へ ▶</button>
+    </div>
+  </section>
+
+  <!-- どんでん返しの画面 -->
+  <section id="twist" class="hidden">
+    <div class="card">
+      <div class="card-head">
+        <span class="twist-label" id="twistLabel"></span>
+        <button class="replay" id="twistReplayBtn" type="button">🔁 もう一度聞く</button>
+      </div>
+      <p class="twist-title" id="twistTitle"></p>
+      <div id="twistArt"></div>
+      <p class="twist-text" id="twistText"></p>
+      <div class="facts" id="twistFacts"></div>
+      <button class="primary" id="twistNextBtn"></button>
+    </div>
+  </section>
+
+  <!-- 結果画面 -->
+  <section id="result" class="center hidden">
+    <div class="card">
+      <h1>結果発表</h1>
+      <p class="score"><b id="score">0</b> ／ 10問 正解</p>
+      <p class="comment" id="comment"></p>
+      <button class="primary" id="againBtn">もう一度遊ぶ</button>
+      <p class="credit">VOICEVOX:ずんだもん</p>
+    </div>
+  </section>
+</main>
+
+<!-- どんでん返しの絵（シンプルな図） -->
+<template id="artMushroom">
+  <svg class="twist-art" viewBox="0 0 320 170" role="img" aria-label="地面の下に広がるキノコの菌糸">
+    <rect width="320" height="70" fill="#dcebd4"/>
+    <path d="M0 62 Q40 52 80 60 T160 58 T240 61 T320 57 V70 H0Z" fill="#a9c98f"/>
+    <g fill="#7d9b68" opacity="0.8">
+      <path d="M22 62 L34 18 L46 62Z"/><path d="M262 60 L276 10 L290 60Z"/><path d="M290 60 L300 30 L310 60Z"/>
+    </g>
+    <rect y="66" width="320" height="104" fill="#8a6a4f"/>
+    <g stroke="#f3e6cf" stroke-width="1.6" fill="none" opacity="0.85">
+      <path d="M150 70 C120 95 80 90 40 120 S10 150 0 160"/>
+      <path d="M150 70 C175 100 220 95 260 125 S300 150 320 165"/>
+      <path d="M110 70 C100 110 140 130 120 170"/>
+      <path d="M190 70 C210 115 170 135 200 170"/>
+      <path d="M60 105 C90 125 60 150 90 170"/>
+      <path d="M250 110 C230 135 260 150 235 170"/>
+      <path d="M0 95 C40 100 70 80 110 92"/>
+      <path d="M215 90 C250 80 290 98 320 88"/>
+    </g>
+    <g>
+      <rect x="140" y="40" width="9" height="28" rx="3" fill="#f1e3c5"/>
+      <ellipse cx="144.5" cy="40" rx="22" ry="11" fill="#c98b4a"/>
+      <rect x="166" y="48" width="7" height="20" rx="3" fill="#f1e3c5"/>
+      <ellipse cx="169.5" cy="48" rx="15" ry="8" fill="#b57a3e"/>
+      <rect x="122" y="52" width="6" height="16" rx="3" fill="#f1e3c5"/>
+      <ellipse cx="125" cy="52" rx="12" ry="6" fill="#d39a5a"/>
+    </g>
+    <text x="160" y="158" text-anchor="middle" font-size="12" fill="#fff" font-weight="800">↑ 地面の下に「菌糸」が広がっている</text>
+  </svg>
+</template>
+<template id="artSeagrass">
+  <svg class="twist-art" viewBox="0 0 320 170" role="img" aria-label="海の底に広がる海草">
+    <defs>
+      <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#bfe6f5"/><stop offset="1" stop-color="#6fb7d8"/>
+      </linearGradient>
+    </defs>
+    <rect width="320" height="170" fill="url(#sea)"/>
+    <rect y="138" width="320" height="32" fill="#e8d8b0"/>
+    <path d="M0 146 C60 140 110 150 160 144 S260 140 320 146" stroke="#b9925a" stroke-width="3" fill="none"/>
+    <g stroke="#4f9a5c" stroke-width="3.2" stroke-linecap="round" fill="none" opacity="0.9">
+      <path d="M14 146 C10 110 22 80 16 50"/><path d="M22 146 C26 112 18 88 28 62"/>
+      <path d="M52 145 C48 108 60 84 54 44"/><path d="M60 145 C64 115 56 92 66 70"/>
+      <path d="M92 147 C88 112 100 86 94 54"/><path d="M100 147 C104 118 96 96 106 74"/>
+      <path d="M132 145 C128 106 140 80 134 40"/><path d="M140 145 C144 114 136 90 146 66"/>
+      <path d="M172 144 C168 108 180 84 174 48"/><path d="M180 144 C184 116 176 94 186 72"/>
+      <path d="M212 145 C208 110 220 84 214 52"/><path d="M220 145 C224 116 216 92 226 70"/>
+      <path d="M252 146 C248 108 260 82 254 46"/><path d="M260 146 C264 116 256 94 266 72"/>
+      <path d="M292 146 C288 110 300 86 294 56"/><path d="M300 146 C304 118 296 96 306 76"/>
+    </g>
+    <text x="160" y="164" text-anchor="middle" font-size="12" fill="#6b4f2a" font-weight="800">← 海の底で、ぜんぶ1つの株につながっている →</text>
+  </svg>
+</template>
+
+<script>
+// 問題データ。choices の先頭が正解（表示するときにシャッフルする）
+// voice：声のファイルの番号（q01 なら問題文 q01・解説 e01）
+// level：1=やさしい、2=ふつう、3=びっくり
+const QUESTIONS = [
+  { voice: "01", level: 1, q: "タコの心臓は、いくつあるのだ？",
+    choices: ["3つ", "1つ", "2つ", "8つ"],
+    explain: "正解は3つなのだ！ 2つはエラに、1つは全身に血を送っているのだ。しかもタコの血は青いのだ！" },
+  { voice: "02", level: 1, twist: true, q: "今生きている動物の中で、いちばん大きいのはどれなのだ？",
+    choices: ["シロナガスクジラ", "ジンベエザメ", "マッコウクジラ", "アフリカゾウ"],
+    explain: "正解はシロナガスクジラなのだ！ 大きいものは全長30メートル近くにもなるのだ。それなのに、食べているのはオキアミという、エビに似た小さな生き物なのだ。" },
+  { voice: "03", level: 1, q: "サンゴは、何のなかまなのだ？",
+    choices: ["動物", "植物", "海藻", "岩（石）"],
+    explain: "正解は動物なのだ！ サンゴはクラゲやイソギンチャクのなかまなのだ。体の中に小さな藻をすまわせて、栄養を分けてもらっているのだ。" },
+  { voice: "04", level: 2, q: "ラッコは海の上で眠るとき、流されないようにどうするのだ？",
+    choices: ["海藻を体に巻きつける", "岩に吸いついて眠る", "海の底に沈んで眠る", "一晩中泳ぎ続ける"],
+    explain: "正解は、海藻を体に巻きつける、なのだ！ 海藻をいかりの代わりにするのだ。なかまと手をつないで眠る姿も見られるのだ。" },
+  { voice: "05", level: 2, q: "ウミガメの赤ちゃんが、オスになるかメスになるかを決めるのは何なのだ？",
+    choices: ["卵がうまっている砂の温度", "お母さんの体の大きさ", "月の満ち欠け", "卵を産んだ時間"],
+    explain: "正解は、卵がうまっている砂の温度なのだ！ 温度が高いとメスが、低いとオスが多く生まれるのだ。" },
+  { voice: "06", level: 2, q: "カクレクマノミの群れで、メスがいなくなるとどうなるのだ？",
+    choices: ["いちばん大きいオスがメスに変わる", "群れがバラバラになる", "ほかの群れからメスがやって来る", "子どもが生まれなくなる"],
+    explain: "正解は、いちばん大きいオスがメスに変わる、なのだ！ 群れでいちばん大きいのがメスで、いなくなると、次に大きいオスがメスに変身するのだ。" },
+  { voice: "07", level: 2, q: "ヒトデは、どうやって貝を食べるのだ？",
+    choices: ["胃を体の外に出して食べる", "貝がらごと丸のみにする", "するどい歯でかみくだく", "石にぶつけて割る"],
+    explain: "正解は、胃を体の外に出して食べる、なのだ！ 腕の力で貝を少し開けて、すき間から胃を入れて、中身を溶かして食べるのだ。びっくりなのだ！" },
+  { voice: "08", level: 3, q: "ハサミを勢いよく閉じて、その衝撃で小さな獲物を気絶させるエビはどれなのだ？",
+    choices: ["テッポウエビ", "イセエビ", "ヤドカリ", "サクラエビ"],
+    explain: "正解はテッポウエビなのだ！ ハサミを閉じると水の中に泡ができて、それがはじける強い衝撃で、小魚などを気絶させるのだ。" },
+  { voice: "09", level: 3, q: "大人になったあと、子どものころの姿に若返ることができるクラゲはどれなのだ？",
+    choices: ["ベニクラゲ", "ミズクラゲ", "エチゼンクラゲ", "カツオノエボシ"],
+    explain: "正解はベニクラゲなのだ！ 体が弱ると、ポリプという子どものころの姿に戻って、またやり直せるのだ。「不老不死のクラゲ」とも呼ばれているのだ。" },
+  { voice: "10", level: 3, q: "海の底の砂に、直径2メートルほどのきれいな円の模様を作る魚はどれなのだ？",
+    choices: ["アマミホシゾラフグ", "ハリセンボン", "カワハギ", "ハコフグ"],
+    explain: "正解はアマミホシゾラフグなのだ！ オスがメスを呼ぶために、ひれを使って1週間ほどかけて作るのだ。2014年に新種として発表された魚なのだ。" },
+];
+
+// シロナガスクジラの問題のあとに出す「どんでん返し」2画面（点数には入らない）
+const TWISTS = [
+  { voice: "t1", mejina: "akngr", label: "🍄 どんでん返し！", sound: "twist",
+    title: "生き物で比べると…<br><em>キノコ</em>のなかまが世界最大級！",
+    art: "artMushroom",
+    text: "でも、ちょっと待つのだ！ 動物じゃなくて、生き物で比べると、もっと大きいものがいるのだ！ それは…キノコのなかま、オニナラタケなのだ！ アメリカの森の地面の下に、菌糸が東京ドーム約190個分も広がっていて、数千年も生きていると考えられているのだ！",
+    facts: [["広さ", "約9km²"], ["年齢", "数千年"]],
+    next: "まだあるのだ… ▶" },
+  { voice: "t2", mejina: "bikku", label: "🌊 大どんでん返し！！", sound: "twist",
+    title: "広さなら…<br>海の<em>海草</em>がキノコの20倍以上！",
+    art: "artSeagrass",
+    text: "さらに大どんでん返しなのだ！ 広さで比べると、オーストラリアの海に生える海草、ポシドニア・アウストラリスが、なんと約200平方キロメートル！ キノコの20倍以上なのだ！ たった1つの株が、何千年もかけて広がったのだ。海の生き物、おそるべしなのだ！",
+    facts: [["キノコ", "約9km²"], ["海草", "約200km²"]],
+    next: "次の問題へ ▶" },
+];
+
+const TOTAL = QUESTIONS.length;
+const LEVEL_MARK = { 1: "★", 2: "★★", 3: "★★★" };
+const BG_COUNT = 12;
+const BG_FILES = Array.from({ length: BG_COUNT },
+  (_, i) => `img/2026-12-13_bg${String(i + 1).padStart(2, "0")}.jpg`);
+const mejinaFile = (key) => `img/2026-12-13_mejina_${key}.webp`;
+const voiceFile = (id) => `voice/2026-12-13_${id}.mp3`;
+const ALL_VOICES = ["start", "c1", "c2", "c3", "w1", "w2", "w3", "t1", "t2", "r1", "r2", "r3", "r4",
+  ...QUESTIONS.flatMap((item) => [`q${item.voice}`, `e${item.voice}`])];
+
+const $ = (id) => document.getElementById(id);
+
+let order = [];
+let index = 0;
+let score = 0;
+let answered = false;
+let twistStep = -1;
+let greeted = false;
+let replayIds = [];
+
+// 配列をランダムに並べ替える（フィッシャー–イェーツのシャッフル）
+function shuffle(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// ---- 背景の切り替え（直前と同じ絵は出さない） ----
+const layers = [$("bgA"), $("bgB")];
+let front = 0;
+let currentBg = -1;
+
+function changeBackground() {
+  let next;
+  do { next = Math.floor(Math.random() * BG_COUNT); } while (next === currentBg);
+  currentBg = next;
+  const img = new Image();
+  img.onload = () => {
+    const back = layers[1 - front];
+    back.style.backgroundImage = `url("${BG_FILES[next]}")`;
+    back.classList.add("show");
+    layers[front].classList.remove("show");
+    front = 1 - front;
+  };
+  img.src = BG_FILES[next];
+}
+
+// ---- 背景の見え方（くっきり／ひかえめ）。次に開いたときも覚えておく ----
+const SHADE_KEY = "umiQuizZundaShade";
+
+function setShade(value) {
+  document.documentElement.style.setProperty("--shade", value);
+  for (const b of document.querySelectorAll(".shade-switch button")) {
+    b.setAttribute("aria-pressed", String(b.dataset.shade === value));
+  }
+  try { localStorage.setItem(SHADE_KEY, value); } catch (e) { /* 保存できなくても続ける */ }
+}
+
+// ---- メジナの表情 ----
+function setMejina(key, big = false) {
+  const img = $("mejina");
+  img.src = mejinaFile(key);
+  $("chara").classList.toggle("big", big);
+  img.classList.remove("pop");
+  void img.offsetWidth;  // アニメーションをもう一度動かすため
+  img.classList.add("pop");
+}
+
+// ---- 音（効果音と声）。Web Audio API で鳴らす ----
+const SOUND_KEY = "umiQuizZundaSound";
+let audioCtx = null;
+let soundOn = loadSoundSetting();
+
+function loadSoundSetting() {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== "off";
+  } catch (e) {
+    return true;
+  }
+}
+
+function saveSoundSetting() {
+  try {
+    localStorage.setItem(SOUND_KEY, soundOn ? "on" : "off");
+  } catch (e) {
+    // 保存できない環境（プライベートモードなど）では何もしない
+  }
+}
+
+// スマホはタップしたときでないと音を出せないので、ボタンを押したときに準備する
+function initAudio() {
+  try {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      preloadVoices();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) {
+    audioCtx = null;
+  }
+}
+
+// 効果音：1つの音を鳴らす。start 秒後から dur 秒間。終わりは少しずつ小さくする
+function tone(freq, start, dur, type, volume) {
+  const t = audioCtx.currentTime + start;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(volume, t + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(t);
+  osc.stop(t + dur + 0.05);
+}
+
+const SOUNDS = {
+  // ピンポーン：高い音 → 少し低い音
+  correct() {
+    tone(1318.5, 0, 0.2, "sine", 0.3);
+    tone(1046.5, 0.17, 0.6, "sine", 0.3);
+  },
+  // ブブー：低い音を短く2回
+  wrong() {
+    tone(150, 0, 0.22, "square", 0.08);
+    tone(150, 0.28, 0.4, "square", 0.08);
+  },
+  // パパパパーン：ドミソドと上がるファンファーレ
+  result() {
+    tone(523.3, 0, 0.14, "triangle", 0.3);
+    tone(659.3, 0.14, 0.14, "triangle", 0.3);
+    tone(784.0, 0.28, 0.14, "triangle", 0.3);
+    tone(1046.5, 0.44, 0.8, "triangle", 0.3);
+    tone(784.0, 0.44, 0.8, "triangle", 0.15);
+  },
+  // ジャジャーン：どんでん返し
+  twist() {
+    tone(392.0, 0, 0.12, "triangle", 0.25);
+    tone(466.2, 0, 0.12, "triangle", 0.2);
+    tone(523.3, 0.18, 0.9, "triangle", 0.28);
+    tone(659.3, 0.18, 0.9, "triangle", 0.2);
+    tone(784.0, 0.18, 0.9, "triangle", 0.18);
+  },
+};
+
+function playSound(name) {
+  if (!soundOn) return;
+  initAudio();
+  if (!audioCtx) return;
+  try {
+    SOUNDS[name]();
+  } catch (e) {
+    // 音が鳴らなくてもクイズは続けられるようにする
+  }
+}
+
+// 声：mp3 を読み込んでおき、順番に再生する。新しい声を出すときは前の声を止める
+const voiceCache = {};
+let voiceToken = 0;
+let voiceSource = null;
+
+function loadVoice(id) {
+  if (!voiceCache[id]) {
+    voiceCache[id] = fetch(voiceFile(id))
+      .then((res) => res.arrayBuffer())
+      .then((data) => new Promise((resolve, reject) => audioCtx.decodeAudioData(data, resolve, reject)));
+    voiceCache[id].catch(() => { delete voiceCache[id]; });
+  }
+  return voiceCache[id];
+}
+
+function preloadVoices() {
+  for (const id of ALL_VOICES) loadVoice(id).catch(() => {});
+}
+
+function stopVoice() {
+  voiceToken++;
+  if (voiceSource) {
+    try { voiceSource.stop(); } catch (e) { /* もう止まっている */ }
+    voiceSource = null;
+  }
+}
+
+function playBuffer(buffer) {
+  return new Promise((resolve) => {
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(audioCtx.destination);
+    src.onended = resolve;
+    voiceSource = src;
+    src.start();
+  });
+}
+
+// ids の声を順番に話す。delay ミリ秒待ってから始める
+async function speak(ids, delay = 0) {
+  stopVoice();
+  if (!soundOn) return;
+  initAudio();
+  if (!audioCtx) return;
+  const token = voiceToken;
+  if (delay) await wait(delay);
+  for (const id of ids) {
+    if (token !== voiceToken) return;
+    let buffer;
+    try {
+      buffer = await loadVoice(id);
+    } catch (e) {
+      continue;  // 読み込めない声は飛ばす
+    }
+    if (token !== voiceToken || !soundOn) return;
+    await playBuffer(buffer);
+  }
+}
+
+function updateSoundButton() {
+  const btn = $("soundBtn");
+  btn.textContent = soundOn ? "🔊" : "🔇";
+  btn.setAttribute("aria-pressed", String(soundOn));
+  btn.setAttribute("aria-label", soundOn ? "音：オン（押すとオフ）" : "音：オフ（押すとオン）");
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  saveSoundSetting();
+  updateSoundButton();
+  if (soundOn) initAudio();
+  else stopVoice();
+}
+
+function replay() {
+  if (!soundOn) {  // オフのときに押したら、オンにして聞かせる
+    soundOn = true;
+    saveSoundSetting();
+    updateSoundButton();
+  }
+  speak(replayIds);
+}
+
+// ---- 画面の切り替え ----
+function showScreen(name) {
+  for (const id of ["start", "quiz", "twist", "result"]) {
+    $(id).classList.toggle("hidden", id !== name);
+  }
+  $("top").classList.toggle("hidden", name === "start" || name === "result");
+  window.scrollTo(0, 0);
+}
+
+function startGame() {
+  initAudio();  // 「スタート」「もう一度遊ぶ」を押したときに音の準備をする
+  order = shuffle(QUESTIONS);
+  index = 0;
+  score = 0;
+  showScreen("quiz");
+  showQuestion(!greeted);
+  greeted = true;
+}
+
+function showQuestion(withGreeting = false) {
+  const item = order[index];
+  answered = false;
+  $("num").textContent = index + 1;
+  $("bar").style.width = `${(index / TOTAL) * 100}%`;
+  $("level").textContent = LEVEL_MARK[item.level];
+  $("question").textContent = item.q;
+  $("feedback").classList.add("hidden");
+  $("nextBtn").classList.add("hidden");
+
+  const box = $("choices");
+  box.innerHTML = "";
+  for (const text of shuffle(item.choices)) {
+    const btn = document.createElement("button");
+    btn.className = "choice";
+    btn.textContent = text;
+    btn.addEventListener("click", () => answer(btn, text));
+    box.appendChild(btn);
+  }
+  setMejina("kashigeru");
+  changeBackground();
+  window.scrollTo(0, 0);
+
+  replayIds = [`q${item.voice}`];
+  speak(withGreeting ? ["start", ...replayIds] : replayIds, 300);
+}
+
+function answer(btn, text) {
+  if (answered) return;  // 連打で2回答えないようにする
+  answered = true;
+  const item = order[index];
+  const correctText = item.choices[0];
+  const isCorrect = text === correctText;
+  if (isCorrect) score++;
+
+  stopVoice();
+  playSound(isCorrect ? "correct" : "wrong");
+  setMejina(isCorrect ? "yorokobi" : "komaru");
+  replayIds = [`e${item.voice}`];
+  speak([pick(isCorrect ? ["c1", "c2", "c3"] : ["w1", "w2", "w3"]), ...replayIds], 700);
+
+  for (const b of $("choices").children) {
+    b.disabled = true;
+    if (b.textContent === correctText) {
+      b.classList.add("correct");
+      b.insertAdjacentHTML("beforeend", '<span class="mark">○</span>');
+    } else if (b === btn) {
+      b.classList.add("wrong");
+      b.insertAdjacentHTML("beforeend", '<span class="mark">×</span>');
+    }
+  }
+
+  const fb = $("feedback");
+  fb.classList.toggle("ng", !isCorrect);
+  $("judge").textContent = isCorrect ? "⭕ 正解！" : "❌ 残念…";
+  $("answer").textContent = `正解：${correctText}`;
+  $("explain").textContent = item.explain;
+  fb.classList.remove("hidden");
+  $("bar").style.width = `${((index + 1) / TOTAL) * 100}%`;
+
+  const next = $("nextBtn");
+  if (item.twist) next.textContent = "次へ ▶";
+  else next.textContent = index === TOTAL - 1 ? "結果を見る ▶" : "次の問題へ ▶";
+  next.classList.remove("hidden");
+  next.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function nextQuestion() {
+  if (order[index].twist && twistStep < 0) {
+    showTwist(0);
+    return;
+  }
+  twistStep = -1;
+  index++;
+  if (index < TOTAL) {
+    showScreen("quiz");
+    showQuestion();
+  } else {
+    showResult();
+  }
+}
+
+function showTwist(step) {
+  twistStep = step;
+  const t = TWISTS[step];
+  showScreen("twist");
+  $("twistLabel").textContent = t.label;
+  $("twistTitle").innerHTML = t.title;
+  $("twistArt").innerHTML = "";
+  $("twistArt").appendChild($(t.art).content.cloneNode(true));
+  $("twistText").textContent = t.text;
+  $("twistFacts").innerHTML = t.facts.map(([k, v]) => `<span>${k}<b>${v}</b></span>`).join("");
+  $("twistNextBtn").textContent = t.next;
+  setMejina(t.mejina);
+  changeBackground();
+  stopVoice();
+  playSound(t.sound);
+  replayIds = [t.voice];
+  speak(replayIds, 1000);
+}
+
+function twistNext() {
+  if (twistStep < TWISTS.length - 1) {
+    showTwist(twistStep + 1);
+  } else {
+    nextQuestion();
+  }
+}
+
+function showResult() {
+  $("score").textContent = score;
+  let comment, face, voice;
+  if (score === TOTAL) {
+    comment = "全問正解！ きみは海の生き物マスターなのだ！"; face = "ureshii"; voice = "r1";
+  } else if (score >= 7) {
+    comment = "すごい！ 海の生き物にかなりくわしいのだ！"; face = "yorokobi"; voice = "r2";
+  } else if (score >= 4) {
+    comment = "なかなか！ 海にはまだまだびっくりがいっぱいなのだ！"; face = "tanoshii"; voice = "r3";
+  } else {
+    comment = "海の生き物は不思議がいっぱい。もう一度チャレンジなのだ！"; face = "kanashii"; voice = "r4";
+  }
+  $("comment").textContent = comment;
+  setMejina(face, true);
+  changeBackground();
+  showScreen("result");
+  stopVoice();
+  playSound("result");
+  replayIds = [voice];
+  speak(replayIds, 1400);
+}
+
+$("startBtn").addEventListener("click", startGame);
+$("nextBtn").addEventListener("click", nextQuestion);
+$("twistNextBtn").addEventListener("click", twistNext);
+$("againBtn").addEventListener("click", startGame);
+$("soundBtn").addEventListener("click", toggleSound);
+$("replayBtn").addEventListener("click", replay);
+$("twistReplayBtn").addEventListener("click", replay);
+for (const b of document.querySelectorAll(".shade-switch button")) {
+  b.addEventListener("click", () => setShade(b.dataset.shade));
+}
+
+let savedShade = "0.12";
+try { savedShade = localStorage.getItem(SHADE_KEY) || "0.12"; } catch (e) { /* 読めなければ「くっきり」 */ }
+setShade(savedShade);
+updateSoundButton();
+setMejina("tanoshii", true);
+changeBackground();
+</script>
+</body>
+</html>
