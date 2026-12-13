@@ -376,7 +376,7 @@ button { font: inherit; touch-action: manipulation; }
         <button type="button" data-shade="0.12">背景くっきり</button>
         <button type="button" data-shade="0.35">背景ひかえめ</button>
       </div>
-      <p class="note">🔇 iPhoneはマナーモードのとき、声と効果音が鳴らないことがあります</p>
+      <p class="note">🔊 声と効果音が出ます。音を消したいときは右上のボタンを押してください</p>
       <p class="credit">VOICEVOX:ずんだもん</p>
     </div>
   </section>
@@ -630,17 +630,36 @@ function saveSoundSetting() {
 // スマホはタップしたときでないと音を出せないので、ボタンを押したときに準備する
 function initAudio() {
   try {
+    // iPhone（iOS 17以降）：動画と同じ扱いにして、マナーモードでも鳴るようにする
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
+  } catch (e) {
+    // 対応していないブラウザでは何もしない
+  }
+  try {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       audioCtx = new AC();
       preloadVoices();
     }
-    if (audioCtx.state === "suspended") audioCtx.resume();
+    // "suspended"（準備前）や "interrupted"（電話などで一時停止）なら再開する
+    if (audioCtx.state !== "running") audioCtx.resume();
+    // iPhone は、押したその場で音を1つ鳴らさないと音の出口が開かないことがあるので、無音を鳴らす
+    const silent = audioCtx.createBufferSource();
+    silent.buffer = audioCtx.createBuffer(1, 1, 22050);
+    silent.connect(audioCtx.destination);
+    silent.start(0);
   } catch (e) {
     audioCtx = null;
   }
 }
+
+// ほかのアプリから戻ってきたときに、止まった音を再開する
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && audioCtx && audioCtx.state !== "running") {
+    audioCtx.resume().catch(() => {});
+  }
+});
 
 // 効果音：1つの音を鳴らす。start 秒後から dur 秒間。終わりは少しずつ小さくする
 function tone(freq, start, dur, type, volume) {
