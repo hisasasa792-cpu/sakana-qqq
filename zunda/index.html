@@ -259,6 +259,7 @@ button { font: inherit; touch-action: manipulation; }
 .comment { margin: 6px 0 0; font-size: 1.1rem; font-weight: 800; line-height: 1.6; }
 .note { margin: 12px 0 0; font-size: 0.78rem; color: var(--sub); line-height: 1.6; }
 .credit { margin: 10px 0 0; font-size: 0.75rem; color: var(--sub); }
+.terms { margin: 4px 0 0; font-size: 0.68rem; line-height: 1.5; color: var(--sub); }
 
 /* 背景の見え方の切り替え（試作用） */
 .shade-switch {
@@ -376,8 +377,9 @@ button { font: inherit; touch-action: manipulation; }
         <button type="button" data-shade="0.12">背景くっきり</button>
         <button type="button" data-shade="0.35">背景ひかえめ</button>
       </div>
-      <p class="note">🔊 声と効果音が出ます。音を消したいときは右上のボタンを押してください</p>
-      <p class="credit">VOICEVOX:ずんだもん</p>
+      <p class="note">🔊 音楽と声が出ます。音を消したいときは右上のボタンを押してください</p>
+      <p class="credit">VOICEVOX:ずんだもん ／ BGM：バルーンアート by かずち（OpenTracks）</p>
+      <p class="terms">ご利用にあたって：このクイズの音楽・声・画像を取り出して、クイズ以外のことに使うのは禁止です。</p>
     </div>
   </section>
 
@@ -421,7 +423,8 @@ button { font: inherit; touch-action: manipulation; }
       <p class="score"><b id="score">0</b> ／ 10問 正解</p>
       <p class="comment" id="comment"></p>
       <button class="primary" id="againBtn">もう一度遊ぶ</button>
-      <p class="credit">VOICEVOX:ずんだもん</p>
+      <p class="credit">VOICEVOX:ずんだもん ／ BGM：バルーンアート by かずち（OpenTracks）</p>
+      <p class="terms">ご利用にあたって：このクイズの音楽・声・画像を取り出して、クイズ以外のことに使うのは禁止です。</p>
     </div>
   </section>
 </main>
@@ -614,6 +617,26 @@ const voicePlayer = new Audio();
 const sfxPlayer = new Audio();
 voicePlayer.preload = "auto";
 sfxPlayer.preload = "auto";
+// BGM：小さめの音量にしたファイル（iPhone はページから音量を変えられないため）を、くり返し流す。
+// 曲の決まり（音のファイルをそのまま取り出せる状態にしない）に合わせて、そのままでは再生できない形で置き、
+// ページの中で元に戻してから流す（作り方は tmp\2026-12-13_BGMを暗号化.py）
+const BGM_KEY = new TextEncoder().encode("umi-quiz-zunda-2026");
+const bgmPlayer = new Audio();
+bgmPlayer.loop = true;
+let bgmStarted = false;
+let bgmReady = false;
+
+fetch("voice/2026-12-13_bgm.dat")
+  .then((res) => res.arrayBuffer())
+  .then((buf) => {
+    const data = new Uint8Array(buf);
+    for (let i = 0; i < data.length; i++) data[i] ^= BGM_KEY[i % BGM_KEY.length] ^ ((i * 7) & 0xff);
+    bgmPlayer.src = URL.createObjectURL(new Blob([data], { type: "audio/mpeg" }));
+    bgmReady = true;
+    dbg("BGM：準備OK");
+    if (bgmStarted && soundOn) startBgm();  // 準備より先に画面を触っていたら、ここで流し始める
+  })
+  .catch(() => dbg("BGM：読み込みNG"));
 let soundOn = loadSoundSetting();
 let unlocked = false;
 
@@ -675,6 +698,32 @@ function initAudio() {
   }
   preloadVoices();
 }
+
+// BGM を流し始める（タップしたときに呼ぶ。もう流れていれば何もしない）
+function startBgm() {
+  if (!soundOn || !bgmPlayer.paused) return;
+  if (!bgmReady) {
+    // まだ準備中：iPhone のために、触ったその場で無音を流して「音を出してよい」状態にしておく
+    bgmStarted = true;
+    bgmPlayer.src = SILENT;
+    bgmPlayer.play().catch(() => {});
+    return;
+  }
+  bgmPlayer.play()
+    .then(() => { bgmStarted = true; dbg("BGM：再生"); })
+    .catch((e) => dbg(`BGM：NG ${e.name}`));
+}
+
+// ブラウザは、開いた瞬間には音を出させてくれない。そこで最初に画面のどこかを触ったときに流し始める
+for (const type of ["touchend", "click"]) {
+  document.addEventListener(type, () => { initAudio(); startBgm(); }, { passive: true });
+}
+
+// ほかのアプリやタブに切り替えたら BGM を止め、戻ってきたら続きから流す
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) bgmPlayer.pause();
+  else if (bgmStarted) startBgm();
+});
 
 // 先に読み込んでおき、鳴らすときに待たないようにする
 let preloaded = false;
@@ -748,8 +797,13 @@ function toggleSound() {
   soundOn = !soundOn;
   saveSoundSetting();
   updateSoundButton();
-  if (soundOn) initAudio();
-  else stopVoice();
+  if (soundOn) {
+    initAudio();
+    startBgm();
+  } else {
+    stopVoice();
+    bgmPlayer.pause();
+  }
 }
 
 function replay() {
